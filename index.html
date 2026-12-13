@@ -143,20 +143,20 @@ const sumOf=f=>S.people.filter(f).reduce((a,p)=>a+(parseFloat(p.share)||0),0);
 
 function checks(){
   const L=[];const add=(lvl,t,go)=>L.push({lvl,t,go});
-  if(!S.fullName.trim())add('warn','Add your full name so the draft will is complete',0);
-  if(!S.rel)add('bad','Choose your relationship status',0);
-  if(S.kids==='')add('bad','Say how many children you have',0);
-  if(S.cross==='yes')add('warn','You have assets outside Denmark. Get one cross-border legal consultation so your wills don’t cancel each other out',0);
+  if(!S.fullName.trim())add('warn','Add your full name so the draft will is complete',0);else add('ok','Full name added',0);
+  if(!S.rel)add('bad','Choose your relationship status',0);else add('ok','Relationship status chosen',0);
+  if(S.kids==='')add('bad','Say how many children you have',0);else add('ok','Number of children given',0);
+  if(S.cross==='yes')add('warn','You have assets outside Denmark. Get one cross-border legal consultation so your wills don’t cancel each other out',0);else if(S.cross==='no')add('ok','No property or pensions outside Denmark',0);
   if(S.rel==='cohab'&&S.ext!=='yes')add('warn','Without a will your partner inherits nothing. Consider an extended cohabitant will (udvidet samlevertestamente)',0);
-  if(S.rel==='cohab'&&S.ext==='yes'&&S.cohab2!=='yes')add('bad','An extended cohabitant will needs 2+ years at a shared address or a child together',0);
+  if(S.rel==='cohab'&&S.ext==='yes'&&S.cohab2!=='yes')add('bad','An extended cohabitant will needs 2+ years at a shared address or a child together',0);else if(S.rel==='cohab'&&S.ext==='yes')add('ok','Extended cohabitant will conditions met',0);
   const P=S.people.filter(p=>p.name.trim());
-  if(!P.length)add('bad','Add at least one person or charity to inherit',1);
+  if(!P.length)add('bad','Add at least one person or charity to inherit',1);else add('ok','Someone is named to inherit',1);
   const tot=sumOf(p=>p.name.trim());
   if(P.length&&Math.abs(tot-100)>.01)add('bad',`Shares add up to ${+tot.toFixed(1)}%, not 100%`,1);else if(P.length)add('ok','Shares add up to 100%',1);
   const f=forced();
   if(f.kids){const kt=sumOf(p=>p.rel==='Child');kt<f.kids?add('bad',`Your children must get at least ${f.kids}% between them (now ${kt}%)`,1):add('ok',`Children’s reserved share of ${f.kids}% is met`,1)}
-  if(f.sp&&sumOf(p=>p.rel==='Spouse / partner')<f.sp)add('bad',`Your spouse must get at least ${f.sp}%`,1);
-  if(!S.residue.trim())add('warn','Say who gets anything left over, or a share that fails',1);
+  if(f.sp)sumOf(p=>p.rel==='Spouse / partner')<f.sp?add('bad',`Your spouse must get at least ${f.sp}%`,1):add('ok',`Spouse’s reserved share of ${f.sp}% is met`,1);
+  if(!S.residue.trim())add('warn','Say who gets anything left over, or a share that fails',1);else add('ok','Backup recipient named',1);
   S.executor.trim()?add('ok','Estate handler named',2):add('warn','Name someone to handle your estate',2);
   if(S.minors==='yes')S.guardian.trim()?add('ok','Guardian named',2):add('bad','You have children under 18: name a guardian',2);
   const hd=['h1','h2','h3'].filter(k=>S[k]).length;
@@ -170,8 +170,8 @@ function checks(){
   const A=S.accounts.filter(a=>a.org.trim());
   A.length?add('ok',`${A.length} account${A.length>1?'s':''} listed`,5):add('warn','List your banks, pensions and insurance',5);
   A.filter(a=>/Pension|Life insurance/.test(a.cat)&&a.ben!=='Yes').forEach(a=>add('warn',`Check the beneficiary on ${a.org}. It pays out outside the will`,5));
-  if(!S.willLoc.trim())add('warn','Write down where the signed will is kept',5);
-  if(SECRET.test(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])))add('bad','Something looks like a password, PIN, CPR or account number. Remove it',5);
+  if(!S.willLoc.trim())add('warn','Write down where the signed will is kept',5);else add('ok','Will location written down',5);
+  if(SECRET.test(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])))add('bad','Something looks like a password, PIN, CPR or account number. Remove it',5);else add('ok','No passwords or secrets spotted',5);
   const st=steps(),d=st.filter(s=>S.done[s.id]).length;add(d===st.length?'ok':'warn',`Next steps done: ${d} of ${st.length}`,6);
   return L;
 }
