@@ -278,6 +278,16 @@ function adminText(){
    ...A.map(a=>`  • ${a.cat}: ${a.org}${a.note?` — ${a.note}`:''}${a.ben==='Yes'?' (beneficiary named)':''}`),'',
    ...C.map(c=>`  • ${c.role}: ${c.name}`),L2('Signed will kept at',S.willLoc),L2('Phone, photos, email',S.legacy),L2('Social media',S.social),'',S.letter?'LETTER TO MY FAMILY\n'+S.letter:null]);
 }
+function allText(){
+  const st=steps(),D=new Date().toISOString().slice(0,10);
+  return [`LAST WISHES PLANNER (DENMARK): MY FULL PLAN, ${D}`,'This contains personal details. Keep it private and delete the email once it is stored safely. Never add passwords or CPR numbers.','',
+   '========== DRAFT WILL, DANSK (to sign) ==========',willDraft(true),'',
+   '========== DRAFT WILL, ENGLISH (to check) ==========',willDraft(false),'',
+   '========== TREATMENT WISHES ==========',healthText(),'',
+   '========== FUNERAL WISHES ==========',funeralText(),'',
+   '========== ADMIN FILE ==========',adminText(),'',
+   '========== MY NEXT STEPS ==========',...st.map((x,i)=>`${S.done[x.id]?'[x]':'[ ]'} ${i+1}. ${x.t}`)].join('\n');
+}
 const OUTS={will:['Draft will',willText],health:['Treatment wishes',healthText],funeral:['Funeral',funeralText],admin:['Admin file',adminText]};
 
 const rowsPeople=()=>S.people.map((p,i)=>`<div class="row"><input aria-label="Name" placeholder="Name or charity" data-arr="people" data-i="${i}" data-f="name" value="${esc(p.name)}"><select aria-label="Relationship" data-arr="people" data-i="${i}" data-f="rel">${['','Child','Spouse / partner','Other family','Friend','Charity'].map(o=>`<option${p.rel===o?' selected':''}>${o}</option>`).join('')}</select><input aria-label="Share %" inputmode="decimal" placeholder="%" data-arr="people" data-i="${i}" data-f="share" value="${esc(p.share)}"><button class="x" data-del="people" data-i="${i}" aria-label="Remove">×</button></div>`).join('');
@@ -356,6 +366,11 @@ function pane(){
   ${S.out==='will'?`<div class="note">Check every name, percentage and blank. Write your CPR number by hand. Danish is the safest language at the notary. Use the English copy to check you understand every clause.${S.rel==='cohab'&&S.ext==='yes'?' An extended cohabitant will is usually made by both of you together. This draft covers only your side, so your partner’s wishes need adding. Have a lawyer or the notary check it.':''}</div>${seg('wlang',{da:'Dansk (to sign)',en:'English (to check)'})}<div style="height:10px"></div>`:''}
   <pre id="draft">${esc(o[1]())}</pre>
   <div class="btns"><button class="btn" id="readPage">Read as a page</button><button class="btn alt" id="copyDraft">Copy this</button><button class="btn alt" id="copyAll">Copy all four</button></div>
+  <h3>Send it to yourself</h3>
+  <div class="note">Email is not encrypted. The text includes your name, address and family details, so send it only to an inbox that is yours alone, and delete it once it is stored safely. For a locked copy, use the encrypted backup below instead.</div>
+  <div class="q"><label for="mailTo">Your email address (optional, not saved)</label><input id="mailTo" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"><p class="hint">This opens your own email app with the subject filled in. Nothing is sent from this page. The full plan is copied so you can paste it into the message, or you can download it as a file and attach it.</p></div>
+  <div class="btns"><button class="btn" id="mailMe">Email the full plan to myself</button><button class="btn alt" id="dlAll">Download as a text file</button></div>
+  <p class="hint">Includes the Danish and English draft wills, treatment wishes, funeral wishes, admin file and your next-steps list.</p>
   <h3>Keep it safe</h3>
   <label class="ck"><input type="checkbox" id="remember"${S.remember?' checked':''}><span>Remember on this device<small>Saved in this browser only. Leave it off on a shared computer.</small></span></label>
   <div class="q"><label for="pass">Passphrase for an encrypted backup</label><input id="pass" type="password" autocomplete="new-password" placeholder="At least 10 characters"><p class="hint">Your browser locks the backup with this passphrase (AES-256). Without the passphrase nobody can read it, and that includes you.</p></div>
@@ -393,6 +408,12 @@ document.addEventListener('click',async e=>{
   if(b.id==='sheetClose'){document.getElementById('sheet').hidden=true;return}
   if(b.id==='sheetCopy'){try{await navigator.clipboard.writeText(document.getElementById('sheetText').textContent);b.textContent='Copied: paste into Word or Pages and print'}catch(_){b.textContent='Copy blocked: select the text by hand'}return}
   if(b.id==='copyDraft')copy((OUTS[S.out]||OUTS.will)[1](),'Copied. Paste it into a document to print.');
+  if(b.id==='mailMe'){const t=allText();let ok=true;try{await navigator.clipboard.writeText(t)}catch(_){ok=false}
+    const to=(document.getElementById('mailTo').value||'').trim();
+    const body=ok?'Paste your plan here (Ctrl+V or Cmd+V). It is already copied.':'Your browser blocked copying. Use “Download as a text file” and attach it.';
+    location.href='mailto:'+encodeURIComponent(to).replace(/%40/g,'@')+'?subject='+encodeURIComponent('My last wishes plan (draft)')+'&body='+encodeURIComponent(body);
+    msg(ok?'Full plan copied. Your email app should open: paste it into the message. If nothing opens, paste it into any email by hand.':'Copying was blocked. Download the file and attach it to an email.');return}
+  if(b.id==='dlAll'){try{const u=URL.createObjectURL(new Blob(['\ufeff'+allText()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='last-wishes-plan-'+new Date().toISOString().slice(0,10)+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg('Downloaded. Attach it to an email to yourself.')}catch(_){msg('Your browser blocked the download. Use “Copy all four” and paste it into a document.')}return}
   if(b.id==='copyAll')copy(Object.values(OUTS).map(o=>o[1]()).join('\n\n————————\n\n'),'All four copied.');
   if(b.id==='exp'){const p=document.getElementById('pass').value;if(p.length<10)return msg('Use a passphrase of at least 10 characters.');copy(await enc(JSON.stringify(S),p),'Encrypted backup copied. Paste it somewhere safe.')}
   if(b.id==='impB')document.getElementById('impBox').hidden=false;
