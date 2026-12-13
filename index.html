@@ -111,8 +111,10 @@ h3{font-size:21px;margin:24px 0 8px}
 .paper{max-width:760px;margin:0 auto;background:#fff;color:#111;border-radius:6px;padding:clamp(24px,6vw,72px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .paper pre{all:unset;display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.7 "Schibsted Grotesk",system-ui,sans-serif}
 .sheetbar{max-width:760px;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-@media print{body>*:not(.sheet){display:none!important}.sheet{position:static;background:none;padding:0}.sheetbar{display:none}.paper{box-shadow:none;padding:0;max-width:none}}
+#printAll{display:none}
+@media print{body:not(.pall)>*:not(.sheet){display:none!important}body.pall{background:#fff!important;color:#000!important}body.pall>*:not(#printAll){display:none!important}body.pall #printAll{display:block;color:#000;background:#fff;font:12pt/1.5 Georgia,'Times New Roman',serif}#printAll h1{font-size:18pt;margin:0 0 10pt;letter-spacing:0}#printAll h2{font-size:13pt;margin:14pt 0 4pt;letter-spacing:0}#printAll p{margin:0 0 6pt;overflow-wrap:anywhere}#printAll p.i{margin-left:1.2cm}#printAll .doc{break-inside:auto}@page{size:A4;margin:2.2cm}.sheet{position:static;background:none;padding:0}.sheetbar{display:none}.paper{box-shadow:none;padding:0;max-width:none}}
 </style>
+<div id="printAll" aria-hidden="true"></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Draft will"><div class="sheetbar"><button class="btn" id="sheetCopy">Copy to print</button><button class="btn alt" id="sheetClose" style="background:#fff;color:#111">Close</button></div><div class="paper"><pre id="sheetText"></pre></div></div>
 <script>
 {
@@ -288,6 +290,14 @@ function allText(){
    '========== ADMIN FILE ==========',adminText(),'',
    '========== MY NEXT STEPS ==========',...st.map((x,i)=>`${S.done[x.id]?'[x]':'[ ]'} ${i+1}. ${x.t}`)].join('\n');
 }
+const stepsText=()=>'MY NEXT STEPS\n\n'+steps().map((x,i)=>`${S.done[x.id]?'[x]':'[ ]'} ${i+1}. ${x.t}`).join('\n');
+const allDocs=()=>[willDraft(true),willDraft(false),healthText(),funeralText(),adminText(),stepsText()];
+function toHtml(t){let first=true;return t.split('\n').map(l=>{const c=l.trim();if(!c)return'';const e=esc(c);if(first){first=false;return `<h1>${e}</h1>`}if(c[0]==='§')return `<h2>${e}</h2>`;return /^\s{2}/.test(l)?`<p class="i">${e}</p>`:`<p>${e}</p>`}).join('')}
+const docsHtml=()=>allDocs().map((t,i)=>`<div class="doc"${i?' style="page-break-before:always;break-before:page"':''}>${toHtml(t)}</div>`).join('');
+function wordFile(){
+  const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Last wishes plan</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page{size:21cm 29.7cm;margin:2.2cm}body{font-family:Georgia,"Times New Roman",serif;font-size:12pt;line-height:1.5}h1{font-size:18pt;margin:0 0 10pt}h2{font-size:13pt;margin:14pt 0 4pt}p{margin:0 0 6pt}p.i{margin-left:1.2cm}</style></head><body>'+docsHtml()+'</body></html>';
+  return new Blob(['\ufeff'+h],{type:'application/msword;charset=utf-8'});
+}
 const OUTS={will:['Draft will',willText],health:['Treatment wishes',healthText],funeral:['Funeral',funeralText],admin:['Admin file',adminText]};
 
 const rowsPeople=()=>S.people.map((p,i)=>`<div class="row"><input aria-label="Name" placeholder="Name or charity" data-arr="people" data-i="${i}" data-f="name" value="${esc(p.name)}"><select aria-label="Relationship" data-arr="people" data-i="${i}" data-f="rel">${['','Child','Spouse / partner','Other family','Friend','Charity'].map(o=>`<option${p.rel===o?' selected':''}>${o}</option>`).join('')}</select><input aria-label="Share %" inputmode="decimal" placeholder="%" data-arr="people" data-i="${i}" data-f="share" value="${esc(p.share)}"><button class="x" data-del="people" data-i="${i}" aria-label="Remove">×</button></div>`).join('');
@@ -366,6 +376,9 @@ function pane(){
   ${S.out==='will'?`<div class="note">Check every name, percentage and blank. Write your CPR number by hand. Danish is the safest language at the notary. Use the English copy to check you understand every clause.${S.rel==='cohab'&&S.ext==='yes'?' An extended cohabitant will is usually made by both of you together. This draft covers only your side, so your partner’s wishes need adding. Have a lawyer or the notary check it.':''}</div>${seg('wlang',{da:'Dansk (to sign)',en:'English (to check)'})}<div style="height:10px"></div>`:''}
   <pre id="draft">${esc(o[1]())}</pre>
   <div class="btns"><button class="btn" id="readPage">Read as a page</button><button class="btn alt" id="copyDraft">Copy this</button><button class="btn alt" id="copyAll">Copy all four</button></div>
+  <h3>Save as a document</h3>
+  <div class="btns"><button class="btn" id="dlWord">Download for Word (.doc)</button><button class="btn alt" id="savePdf">Save as PDF</button></div>
+  <p class="hint">Both include the Danish and English draft wills, treatment wishes, funeral wishes, admin file and next steps, each starting on its own page. Word opens the .doc file and lets you edit it. For the PDF, your browser’s print window opens: choose “Save as PDF” as the printer. That PDF can’t be edited in Word, but it isn’t password-locked. To lock it, open it in Adobe Acrobat (Protect) or Preview on a Mac (File → Export → Encrypt) and set a permissions password. Only a signed paper will counts at the notary.</p>
   <h3>Send it to yourself</h3>
   <div class="note">Email is not encrypted. The text includes your name, address and family details, so send it only to an inbox that is yours alone, and delete it once it is stored safely. For a locked copy, use the encrypted backup below instead.</div>
   <div class="q"><label for="mailTo">Your email address (optional, not saved)</label><input id="mailTo" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"><p class="hint">This opens your own email app with the subject filled in. Nothing is sent from this page. The full plan is copied so you can paste it into the message, or you can download it as a file and attach it.</p></div>
@@ -408,6 +421,8 @@ document.addEventListener('click',async e=>{
   if(b.id==='sheetClose'){document.getElementById('sheet').hidden=true;return}
   if(b.id==='sheetCopy'){try{await navigator.clipboard.writeText(document.getElementById('sheetText').textContent);b.textContent='Copied: paste into Word or Pages and print'}catch(_){b.textContent='Copy blocked: select the text by hand'}return}
   if(b.id==='copyDraft')copy((OUTS[S.out]||OUTS.will)[1](),'Copied. Paste it into a document to print.');
+  if(b.id==='dlWord'){try{const u=URL.createObjectURL(wordFile());const a=document.createElement('a');a.href=u;a.download='last-wishes-plan-'+new Date().toISOString().slice(0,10)+'.doc';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg('Downloaded. Open it in Word. If Word shows a compatibility notice, that is normal.')}catch(_){msg('Your browser blocked the download. Use “Copy all four” and paste it into Word.')}return}
+  if(b.id==='savePdf'){document.getElementById('printAll').innerHTML=docsHtml();document.body.classList.add('pall');const undo=()=>{document.body.classList.remove('pall');window.removeEventListener('afterprint',undo)};window.addEventListener('afterprint',undo);try{window.print();msg('In the print window, choose “Save as PDF” as the printer.')}catch(_){undo();msg('Your browser blocked printing. Use “Download for Word” and save it as PDF from Word.')}return}
   if(b.id==='mailMe'){const t=allText();let ok=true;try{await navigator.clipboard.writeText(t)}catch(_){ok=false}
     const to=(document.getElementById('mailTo').value||'').trim();
     const body=ok?'Paste your plan here (Ctrl+V or Cmd+V). It is already copied.':'Your browser blocked copying. Use “Download as a text file” and attach it.';
