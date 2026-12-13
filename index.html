@@ -171,7 +171,7 @@ function checks(){
   A.length?add('ok',`${A.length} account${A.length>1?'s':''} listed`,5):add('warn','List your banks, pensions and insurance',5);
   A.filter(a=>/Pension|Life insurance/.test(a.cat)&&a.ben!=='Yes').forEach(a=>add('warn',`Check the beneficiary on ${a.org}. It pays out outside the will`,5));
   if(!S.willLoc.trim())add('warn','Write down where the signed will is kept',5);else add('ok','Will location written down',5);
-  if(SECRET.test(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])))add('bad','Something looks like a password, PIN, CPR or account number. Remove it',5);else add('ok','No passwords or secrets spotted',5);
+  if(SECRET.test(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])))add('bad','Something looks like a password, PIN, CPR or account number. Remove it',5);else if(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])!=='[[],[],"","","","",""]')add('ok','No passwords or secrets spotted',5);
   const st=steps(),d=st.filter(s=>S.done[s.id]).length;add(d===st.length?'ok':'warn',`Next steps done: ${d} of ${st.length}`,6);
   return L;
 }
