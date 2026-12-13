@@ -111,10 +111,8 @@ h3{font-size:21px;margin:24px 0 8px}
 .paper{max-width:760px;margin:0 auto;background:#fff;color:#111;border-radius:6px;padding:clamp(24px,6vw,72px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .paper pre{all:unset;display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.7 "Schibsted Grotesk",system-ui,sans-serif}
 .sheetbar{max-width:760px;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-#printAll{display:none}
-@media print{body:not(.pall)>*:not(.sheet){display:none!important}body.pall{background:#fff!important;color:#000!important}body.pall>*:not(#printAll){display:none!important}body.pall #printAll{display:block;color:#000;background:#fff;font:12pt/1.5 Georgia,'Times New Roman',serif}#printAll h1{font-size:18pt;margin:0 0 10pt;letter-spacing:0}#printAll h2{font-size:13pt;margin:14pt 0 4pt;letter-spacing:0}#printAll p{margin:0 0 6pt;overflow-wrap:anywhere}#printAll p.i{margin-left:1.2cm}#printAll .doc{break-inside:auto}@page{size:A4;margin:2.2cm}.sheet{position:static;background:none;padding:0}.sheetbar{display:none}.paper{box-shadow:none;padding:0;max-width:none}}
+@media print{body>*:not(.sheet){display:none!important}.sheet{position:static;background:none;padding:0}.sheetbar{display:none}.paper{box-shadow:none;padding:0;max-width:none}}
 </style>
-<div id="printAll" aria-hidden="true"></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Draft will"><div class="sheetbar"><button class="btn" id="sheetCopy">Copy to print</button><button class="btn alt" id="sheetClose" style="background:#fff;color:#111">Close</button></div><div class="paper"><pre id="sheetText"></pre></div></div>
 <script>
 {
@@ -298,6 +296,34 @@ function wordFile(){
   const h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Last wishes plan</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page{size:21cm 29.7cm;margin:2.2cm}body{font-family:Georgia,"Times New Roman",serif;font-size:12pt;line-height:1.5}h1{font-size:18pt;margin:0 0 10pt}h2{font-size:13pt;margin:14pt 0 4pt}p{margin:0 0 6pt}p.i{margin-left:1.2cm}</style></head><body>'+docsHtml()+'</body></html>';
   return new Blob(['\ufeff'+h],{type:'application/msword;charset=utf-8'});
 }
+function pdfFile(name){
+  const W=595,H=842,M=62,maxW=W-2*M,cx=document.createElement('canvas').getContext('2d');
+  const meas=(t,z,b)=>{cx.font=`${b?'bold ':''}${z}px "Times New Roman",Times,serif`;return cx.measureText(t).width*1.03};
+  const MAP={0x2019:0x92,0x2018:0x91,0x201C:0x93,0x201D:0x94,0x2013:0x96,0x2014:0x97,0x2022:0x95,0x2026:0x85};
+  const enc=t=>{let o='';for(const ch of t){let c=ch.codePointAt(0);if(MAP[c])c=MAP[c];else if(c>255||(c>=0x80&&c<=0x9F))c=63;o+=String.fromCharCode(c)}return o.replace(/[\\()]/g,'\\$&')};
+  const pages=[];let cur,y;const np=()=>{cur=[];pages.push(cur);y=H-M};
+  const para=(t,x,z,b,gap)=>{const words=t.split(' ');let row='';const rows=[];
+    for(const w of words){const tt=row?row+' '+w:w;if(row&&meas(tt,z,b)>maxW-(x-M)){rows.push(row);row=w}else row=tt}rows.push(row);
+    y-=gap;rows.forEach(r=>{const lh=z*1.4;if(y-lh<M)np();y-=lh;cur.push(`BT /F${b?2:1} ${z} Tf ${x} ${y.toFixed(1)} Td (${enc(r)}) Tj ET`)})};
+  allDocs().forEach(doc=>{np();let first=true;doc.split('\n').forEach(l=>{const c=l.trim();
+    if(!c){y-=5;return}
+    if(first){first=false;para(c,M,16,true,0);y-=6;return}
+    if(c[0]==='§')return para(c,M,12,true,8);
+    para(c,/^\s{2}/.test(l)?M+28:M,11,false,0)})});
+  const objs=['<< /Type /Catalog /Pages 2 0 R >>',`<< /Type /Pages /Kids [${pages.map((_,i)=>`${5+2*i} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'];
+  pages.forEach((pg,i)=>{const st=pg.join('\n');
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+2*i} 0 R >>`);
+    objs.push(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`)});
+  let out='%PDF-1.4\n';const off=[];
+  objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xr=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
+  return new File([u],name,{type:'application/pdf'});
+}
+const dstamp=()=>new Date().toISOString().slice(0,10);
+const planFile=k=>k==='pdf'?pdfFile('last-wishes-plan-'+dstamp()+'.pdf'):new File([wordFile()],'last-wishes-plan-'+dstamp()+'.doc',{type:'application/msword'});
+function saveFile(f){const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 const OUTS={will:['Draft will',willText],health:['Treatment wishes',healthText],funeral:['Funeral',funeralText],admin:['Admin file',adminText]};
 
 const rowsPeople=()=>S.people.map((p,i)=>`<div class="row"><input aria-label="Name" placeholder="Name or charity" data-arr="people" data-i="${i}" data-f="name" value="${esc(p.name)}"><select aria-label="Relationship" data-arr="people" data-i="${i}" data-f="rel">${['','Child','Spouse / partner','Other family','Friend','Charity'].map(o=>`<option${p.rel===o?' selected':''}>${o}</option>`).join('')}</select><input aria-label="Share %" inputmode="decimal" placeholder="%" data-arr="people" data-i="${i}" data-f="share" value="${esc(p.share)}"><button class="x" data-del="people" data-i="${i}" aria-label="Remove">×</button></div>`).join('');
@@ -377,12 +403,13 @@ function pane(){
   <pre id="draft">${esc(o[1]())}</pre>
   <div class="btns"><button class="btn" id="readPage">Read as a page</button><button class="btn alt" id="copyDraft">Copy this</button><button class="btn alt" id="copyAll">Copy all four</button></div>
   <h3>Save as a document</h3>
-  <div class="btns"><button class="btn" id="dlWord">Download for Word (.doc)</button><button class="btn alt" id="savePdf">Save as PDF</button></div>
-  <p class="hint">Both include the Danish and English draft wills, treatment wishes, funeral wishes, admin file and next steps, each starting on its own page. Word opens the .doc file and lets you edit it. For the PDF, your browser’s print window opens: choose “Save as PDF” as the printer. That PDF can’t be edited in Word, but it isn’t password-locked. To lock it, open it in Adobe Acrobat (Protect) or Preview on a Mac (File → Export → Encrypt) and set a permissions password. Only a signed paper will counts at the notary.</p>
+  <div class="btns"><button class="btn" id="dlWord">Download for Word (.doc)</button><button class="btn" id="savePdf">Download as PDF</button></div>
+  <p class="hint">Both include the Danish and English draft wills, treatment wishes, funeral wishes, admin file and next steps, each starting on its own page. Word lets you edit the .doc file. The PDF can’t be edited in Word, but it isn’t password-locked. To lock it, open it in Adobe Acrobat (Protect) or Preview on a Mac (File → Export → Encrypt) and set a permissions password. Only a signed paper will counts at the notary.</p>
   <h3>Send it to yourself</h3>
   <div class="note">Email is not encrypted. The text includes your name, address and family details, so send it only to an inbox that is yours alone, and delete it once it is stored safely. For a locked copy, use the encrypted backup below instead.</div>
-  <div class="q"><label for="mailTo">Your email address (optional, not saved)</label><input id="mailTo" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"><p class="hint">This opens your own email app with the subject filled in. Nothing is sent from this page. The full plan is copied so you can paste it into the message, or you can download it as a file and attach it.</p></div>
-  <div class="btns"><button class="btn" id="mailMe">Email the full plan to myself</button><button class="btn alt" id="dlAll">Download as a text file</button></div>
+  <div class="q"><label for="mailTo">Your email address (optional, not saved)</label><input id="mailTo" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"><p class="hint">Nothing is sent from this page. The PDF and Word buttons open your device’s share menu with the file attached: pick Mail, Gmail or Outlook. If your browser has no share menu, the file downloads and your email app opens so you can attach it.</p></div>
+  <div class="btns"><button class="btn" id="mailPdf">Email the PDF to myself</button><button class="btn" id="mailDoc">Email the Word file to myself</button></div>
+  <div class="btns"><button class="btn alt" id="mailMe">Email as pasted text instead</button><button class="btn alt" id="dlAll">Download as a text file</button></div>
   <p class="hint">Includes the Danish and English draft wills, treatment wishes, funeral wishes, admin file and your next-steps list.</p>
   <h3>Keep it safe</h3>
   <label class="ck"><input type="checkbox" id="remember"${S.remember?' checked':''}><span>Remember on this device<small>Saved in this browser only. Leave it off on a shared computer.</small></span></label>
@@ -421,8 +448,12 @@ document.addEventListener('click',async e=>{
   if(b.id==='sheetClose'){document.getElementById('sheet').hidden=true;return}
   if(b.id==='sheetCopy'){try{await navigator.clipboard.writeText(document.getElementById('sheetText').textContent);b.textContent='Copied: paste into Word or Pages and print'}catch(_){b.textContent='Copy blocked: select the text by hand'}return}
   if(b.id==='copyDraft')copy((OUTS[S.out]||OUTS.will)[1](),'Copied. Paste it into a document to print.');
-  if(b.id==='dlWord'){try{const u=URL.createObjectURL(wordFile());const a=document.createElement('a');a.href=u;a.download='last-wishes-plan-'+new Date().toISOString().slice(0,10)+'.doc';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg('Downloaded. Open it in Word. If Word shows a compatibility notice, that is normal.')}catch(_){msg('Your browser blocked the download. Use “Copy all four” and paste it into Word.')}return}
-  if(b.id==='savePdf'){document.getElementById('printAll').innerHTML=docsHtml();document.body.classList.add('pall');const undo=()=>{document.body.classList.remove('pall');window.removeEventListener('afterprint',undo)};window.addEventListener('afterprint',undo);try{window.print();msg('In the print window, choose “Save as PDF” as the printer.')}catch(_){undo();msg('Your browser blocked printing. Use “Download for Word” and save it as PDF from Word.')}return}
+  if(b.id==='dlWord'||b.id==='savePdf'){try{saveFile(planFile(b.id==='savePdf'?'pdf':'doc'));msg('Downloaded. '+(b.id==='dlWord'?'Open it in Word. A compatibility notice is normal.':'Open it in any PDF reader.'))}catch(_){msg('Could not create the file in this browser. Try “Copy all four” and paste it into Word.')}return}
+  if(b.id==='mailPdf'||b.id==='mailDoc'){let f;try{f=planFile(b.id==='mailPdf'?'pdf':'doc')}catch(_){return msg('Could not create the file in this browser.')}
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My last wishes plan (draft)',text:'Draft attached. Keep it private.'});msg('Shared.');return}}catch(err){if(err&&err.name==='AbortError')return}
+    saveFile(f);const to=(document.getElementById('mailTo').value||'').trim();
+    location.href='mailto:'+encodeURIComponent(to).replace(/%40/g,'@')+'?subject='+encodeURIComponent('My last wishes plan (draft)')+'&body='+encodeURIComponent('Attach the file you just downloaded ('+f.name+') to this email.');
+    msg('Your browser can’t attach files by itself. The file was downloaded: attach “'+f.name+'” to the email that opens.');return}
   if(b.id==='mailMe'){const t=allText();let ok=true;try{await navigator.clipboard.writeText(t)}catch(_){ok=false}
     const to=(document.getElementById('mailTo').value||'').trim();
     const body=ok?'Paste your plan here (Ctrl+V or Cmd+V). It is already copied.':'Your browser blocked copying. Use “Download as a text file” and attach it.';
