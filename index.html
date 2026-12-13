@@ -38,6 +38,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 </header>
 
 <style>
+.remBar{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 4px}
+.remBar label{display:flex;gap:12px;align-items:flex-start;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px}
+.remBar input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--ok)}
+.remBar small{display:block;color:var(--mute);font-size:14px}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:12px max(5vw,16px);max-width:1240px;margin:auto;scrollbar-width:none}
 .tabs button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -85,6 +89,7 @@ h3{font-size:21px;margin:24px 0 8px}
 @media(max-width:600px){.row,.row.g,.row.a{grid-template-columns:minmax(0,1fr) 44px;padding:10px;border:1px solid var(--line);border-radius:8px}.row>*:not(.x){grid-column:1}.row .x{grid-column:2;grid-row:1}}
 </style>
 <nav class="tabs" role="tablist" id="tabs"></nav>
+<div class="remBar"><label><input type="checkbox" id="remember2"><span><b>Save my answers in this browser</b> so I can pick up where I left off after reloading. <small id="remMsg">Off. Leave it off on a shared or public computer.</small></span></label></div>
 <main class="wrap">
   <section class="card" id="pane" aria-live="polite"></section>
 
@@ -444,13 +449,16 @@ function markReq(){const pe=document.getElementById('pane');if(!pe||!pe.querySel
   pe.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(!REQK.has(k))return;const on=needs(k);el.classList.toggle('need',on);
     const lab=el.classList.contains('seg')?el.parentElement.querySelector('.lbl'):document.querySelector(`label[for="${k}"]`);if(!lab)return;
     let t=lab.querySelector('.reqt');if(on&&!t){t=document.createElement('span');t.className='reqt';t.textContent='Required';lab.appendChild(t)}else if(!on&&t)t.remove()})}
+function syncRem(){const a=document.getElementById('remember2'),b=document.getElementById('remember'),m=document.getElementById('remMsg');
+  if(a)a.checked=!!S.remember;if(b)b.checked=!!S.remember;
+  if(m)m.textContent=S.remember?'On. Every answer is saved in this browser as you type. Turn it off to delete the saved copy.':'Off. Leave it off on a shared or public computer.'}
 function drawLedger(){
   const L=checks(),ok=L.filter(l=>l.lvl==='ok').length,pr=progress(),pct=Math.round(pr.done/pr.total*100),bad=L.filter(l=>l.lvl==='bad').length;
   document.getElementById('pct').textContent=pct+'%';document.getElementById('barI').style.width=pct+'%';
   document.getElementById('pctl').textContent=`${pr.done} of ${pr.total} questions answered`+(bad?` · ${bad} thing${bad>1?'s':''} to fix`:'');
   const ord={bad:0,warn:1,ok:2};
   document.getElementById('ledger').innerHTML=L.sort((a,b)=>ord[a.lvl]-ord[b.lvl]).map(l=>`<li class="${l.lvl}"><span>${l.lvl==='ok'?'✓':l.lvl==='bad'?'!':'–'}</span><button data-tab="${l.go}">${esc(l.t)}</button></li>`).join('');
-  markReq();
+  markReq();syncRem();
   const t=document.getElementById('tot');if(t)t.textContent=`Total: ${+sumOf(()=>true).toFixed(1)}% of 100%`;
   const d=document.getElementById('draft');if(d)d.textContent=(OUTS[S.out]||OUTS.will)[1]();
 }
@@ -499,7 +507,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset.done){S.done[el.dataset.done]=el.checked;save();drawLedger()}
-  if(el.id==='remember'){S.remember=el.checked;save();msg(el.checked?'Saved in this browser.':'Removed from this browser.')}
+  if(el.id==='remember'||el.id==='remember2'){S.remember=el.checked;save();msg(el.checked?'Saved in this browser.':'Removed from this browser.');syncRem()}
   if(el.tagName==='SELECT'&&el.dataset.arr){S[el.dataset.arr][+el.dataset.i][el.dataset.f]=el.value;save();drawLedger()}
 });
 
