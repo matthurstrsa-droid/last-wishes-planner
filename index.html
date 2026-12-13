@@ -65,6 +65,10 @@ textarea{min-height:84px;resize:vertical}
 .btn.alt{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .sum{font-variant-numeric:tabular-nums;font-weight:600}
+.lnk{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center}
+.reqt{color:var(--brick);font-weight:800;font-size:13px;margin-left:8px;text-transform:uppercase;letter-spacing:.04em}
+input.need,textarea.need{border-color:var(--brick);box-shadow:inset 3px 0 0 var(--brick)}
+.seg.need{outline:2px solid var(--brick);outline-offset:4px;border-radius:8px}
 .nav{display:flex;justify-content:space-between;gap:8px;margin-top:20px;flex-wrap:wrap}
 .note{border-left:4px solid var(--warn);padding:10px 14px;background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:0 8px 8px 0;margin:12px 0;font-size:15px}
 .note.bad{border-color:var(--brick);background:color-mix(in srgb,var(--brick) 10%,transparent)}
@@ -143,7 +147,8 @@ const sumOf=f=>S.people.filter(f).reduce((a,p)=>a+(parseFloat(p.share)||0),0);
 
 function checks(){
   const L=[];const add=(lvl,t,go)=>L.push({lvl,t,go});
-  if(!S.fullName.trim())add('warn','Add your full name so the draft will is complete',0);else add('ok','Full name added',0);
+  if(!S.fullName.trim())add('bad','Add your full name: the will needs it',0);else add('ok','Full name added',0);
+  if(!S.address.trim())add('bad','Add your address: the will needs it',0);else add('ok','Address added',0);
   if(!S.rel)add('bad','Choose your relationship status',0);else add('ok','Relationship status chosen',0);
   if(S.kids==='')add('bad','Say how many children you have',0);else add('ok','Number of children given',0);
   if(S.cross==='yes')add('warn','You have assets outside Denmark. Get one cross-border legal consultation so your wills don’t cancel each other out',0);else if(S.cross==='no')add('ok','No property or pensions outside Denmark',0);
@@ -156,21 +161,21 @@ function checks(){
   const f=forced();
   if(f.kids){const kt=sumOf(p=>p.rel==='Child');kt<f.kids?add('bad',`Your children must get at least ${f.kids}% between them (now ${kt}%)`,1):add('ok',`Children’s reserved share of ${f.kids}% is met`,1)}
   if(f.sp)sumOf(p=>p.rel==='Spouse / partner')<f.sp?add('bad',`Your spouse must get at least ${f.sp}%`,1):add('ok',`Spouse’s reserved share of ${f.sp}% is met`,1);
-  if(!S.residue.trim())add('warn','Say who gets anything left over, or a share that fails',1);else add('ok','Backup recipient named',1);
-  S.executor.trim()?add('ok','Estate handler named',2):add('warn','Name someone to handle your estate',2);
+  if(!S.residue.trim())add('bad','Say who gets anything left over, or a share that fails',1);else add('ok','Backup recipient named',1);
+  S.executor.trim()?add('ok','Estate handler answered',2):add('bad','Say who handles your estate, or write “None, my heirs”',2);
   if(S.minors==='yes')S.guardian.trim()?add('ok','Guardian named',2):add('bad','You have children under 18: name a guardian',2);
   const hd=['h1','h2','h3'].filter(k=>S[k]).length;
-  hd===3?add('ok','Treatment choices made for all three situations',3):add('warn',`Treatment choices: ${hd} of 3 situations decided`,3);
-  S.donor?add('ok','Organ donation decided',3):add('warn','Decide on organ donation',3);
-  (S.poaMoney.trim()||S.poaCare.trim())?add('ok','Lasting power of attorney person chosen',3):add('warn','Choose who acts for you if you can’t (fremtidsfuldmagt)',3);
-  S.disp?add('ok','Burial or cremation decided',4):add('warn','Choose burial or cremation',4);
+  hd===3?add('ok','Treatment choices made for all three situations',3):add('bad',`Treatment choices: ${hd} of 3 situations decided`,3);
+  S.donor?add('ok','Organ donation decided',3):add('bad','Decide on organ donation',3);
+  (S.poaMoney.trim()||S.poaCare.trim())?add('ok','Lasting power of attorney person chosen',3):add('bad','Choose who acts for you if you can’t (fremtidsfuldmagt)',3);
+  S.disp?add('ok','Burial or cremation decided',4):add('bad','Choose burial or cremation',4);
   if(S.ashes==='private')add('warn','Urn on private land needs permission from the diocese (stift) in advance',4);
   const fn=['cer','dress','music','reception'].filter(k=>Array.isArray(S[k])?S[k].length:S[k]).length;
   fn>=3?add('ok','Funeral wishes written down',4):add('warn','Add ceremony, dress, music and gathering wishes',4);
   const A=S.accounts.filter(a=>a.org.trim());
   A.length?add('ok',`${A.length} account${A.length>1?'s':''} listed`,5):add('warn','List your banks, pensions and insurance',5);
   A.filter(a=>/Pension|Life insurance/.test(a.cat)&&a.ben!=='Yes').forEach(a=>add('warn',`Check the beneficiary on ${a.org}. It pays out outside the will`,5));
-  if(!S.willLoc.trim())add('warn','Write down where the signed will is kept',5);else add('ok','Will location written down',5);
+  if(!S.willLoc.trim())add('bad','Write down where the signed will is kept',5);else add('ok','Will location written down',5);
   if(SECRET.test(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])))add('bad','Something looks like a password, PIN, CPR or account number. Remove it',5);else if(JSON.stringify([S.accounts,S.contacts,S.legacy,S.willLoc,S.social,S.letter,S.careNotes])!=='[[],[],"","","","",""]')add('ok','No passwords or secrets spotted',5);
   const st=steps(),d=st.filter(s=>S.done[s.id]).length;add(d===st.length?'ok':'warn',`Next steps done: ${d} of ${st.length}`,6);
   return L;
@@ -355,7 +360,7 @@ function pane(){
   ${kidsN()?q('Hold your children’s inheritance until they are 25?','age25',YN,'Otherwise it’s paid out at 18. Ask the notary how to word this.'):''}
   <p class="hint">Estate tax (boafgift), 2026: none for a spouse. Children, and partners after 2 years at a shared address, pay 15% above an allowance of about 392,300 kr. Others pay more. Please check the current rates.</p>${nav}`;
   if(tab===2)return `<h2>People in charge</h2><p class="lede">Who sorts out your affairs, and who looks after the people and animals who depend on you.</p>
-  ${inp('executor','Person to handle your estate','Full name','You can name an executor (testamentsbobestyrer), usually a lawyer. Alternatively your heirs handle it themselves through private probate (privat skifte).')}
+  ${inp('executor','Person to handle your estate','Full name','You can name an executor (testamentsbobestyrer), usually a lawyer. Alternatively your heirs handle it themselves through private probate (privat skifte). If you don’t want one, write “None, my heirs”. Don’t leave it blank.')}
   ${S.minors==='yes'?inp('guardian','Guardian for children under 18','Full name','This goes in a children’s will (børnetestamente). The family law authority weighs your wish, but it isn’t automatic.')+inp('guardian2','Back-up guardian','Full name'):''}
   ${inp('pets','Who takes your pets','Name, and any money set aside for them')}${nav}`;
   if(tab===3)return `<h2>Health &amp; care</h2><p class="lede">What doctors should do if you can’t speak for yourself. Danish law lets you decline life-prolonging treatment, including resuscitation, in three situations.</p>
@@ -394,8 +399,8 @@ function pane(){
   ${ta('legacy','Phone, photos and email','e.g. Apple Legacy Contact set to …; password manager emergency access given to …','Set legacy contacts in Apple and Google, and give emergency access in your password manager.')}
   ${ta('social','Social media','e.g. memorialise Facebook, delete LinkedIn')}
   ${ta('letter','Letter to your family','Anything you want them to know')}${nav}`;
-  const st=steps(),o=OUTS[S.out]||OUTS.will;
-  return `<h2>Next steps</h2><p class="lede">Your plan only counts once these are done. Tick them off as you go. The notary, the treatment wishes and the beneficiary forms are the ones that are legally effective.</p>
+  const st=steps(),o=OUTS[S.out]||OUTS.will,miss=checks().filter(l=>l.lvl==='bad');
+  return `<h2>Next steps</h2>${miss.length?`<div class="note bad"><b>Not ready for the notary yet.</b> These ${miss.length} must be answered first:<ul>${miss.map(l=>`<li><button type="button" class="lnk" data-tab="${l.go}">${esc(l.t)}</button></li>`).join('')}</ul></div>`:''}<p class="lede">Your plan only counts once these are done. Tick them off as you go. The notary, the treatment wishes and the beneficiary forms are the ones that are legally effective.</p>
   ${st.map((s,i)=>`<label class="ck"><span class="n">${i+1}</span><input type="checkbox" data-done="${s.id}"${S.done[s.id]?' checked':''}><span>${esc(s.t)}<small>${esc(s.sub)}${(s.href?[[s.href,s.lt]]:[]).concat(s.more||[]).map(l=>` <a href="${l[0]}" target="_blank" rel="noopener">${esc(l[1])}</a>`).join('')}</small></span></label>`).join('')}
   <h3>Your documents</h3>
   <div class="out">${Object.entries(OUTS).map(([k,[l]])=>`<button data-out="${k}" aria-pressed="${S.out===k}">${l}</button>`).join('')}</div>
@@ -433,12 +438,19 @@ function progress(){
   steps().forEach(x=>Q.push([1,!!S.done[x.id]]));
   const A=Q.filter(x=>x[0]);return{done:A.filter(x=>x[1]).length,total:A.length};
 }
+const REQK=new Set(['fullName','address','rel','kids','residue','executor','guardian','h1','h2','h3','donor','poaMoney','poaCare','disp','willLoc']);
+const needs=k=>REQK.has(k)&&(k==='poaMoney'||k==='poaCare'?!(S.poaMoney.trim()||S.poaCare.trim()):!String(S[k]??'').trim());
+function markReq(){const pe=document.getElementById('pane');if(!pe||!pe.querySelectorAll)return;
+  pe.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(!REQK.has(k))return;const on=needs(k);el.classList.toggle('need',on);
+    const lab=el.classList.contains('seg')?el.parentElement.querySelector('.lbl'):document.querySelector(`label[for="${k}"]`);if(!lab)return;
+    let t=lab.querySelector('.reqt');if(on&&!t){t=document.createElement('span');t.className='reqt';t.textContent='Required';lab.appendChild(t)}else if(!on&&t)t.remove()})}
 function drawLedger(){
   const L=checks(),ok=L.filter(l=>l.lvl==='ok').length,pr=progress(),pct=Math.round(pr.done/pr.total*100),bad=L.filter(l=>l.lvl==='bad').length;
   document.getElementById('pct').textContent=pct+'%';document.getElementById('barI').style.width=pct+'%';
   document.getElementById('pctl').textContent=`${pr.done} of ${pr.total} questions answered`+(bad?` · ${bad} thing${bad>1?'s':''} to fix`:'');
   const ord={bad:0,warn:1,ok:2};
   document.getElementById('ledger').innerHTML=L.sort((a,b)=>ord[a.lvl]-ord[b.lvl]).map(l=>`<li class="${l.lvl}"><span>${l.lvl==='ok'?'✓':l.lvl==='bad'?'!':'–'}</span><button data-tab="${l.go}">${esc(l.t)}</button></li>`).join('');
+  markReq();
   const t=document.getElementById('tot');if(t)t.textContent=`Total: ${+sumOf(()=>true).toFixed(1)}% of 100%`;
   const d=document.getElementById('draft');if(d)d.textContent=(OUTS[S.out]||OUTS.will)[1]();
 }
