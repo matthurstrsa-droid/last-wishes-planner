@@ -177,7 +177,7 @@ function checks(){
 }
 
 function steps(){
-  const s=[];const p=(id,t,sub,href,lt)=>s.push({id,t,sub,href,lt});
+  const s=[];const p=(id,t,sub,href,lt,more)=>s.push({id,t,sub,href,lt,more});
   p('notar','Book the notary at your district court (byret) and sign the will','Read the draft will first (in Next steps below), then print it. Fee 300 kr (2026). Bring photo ID showing your CPR number and the will’s cover sheet from domstol.dk. The court registers it in the central wills register (Centralregistret for Testamenter). Ask whether they need the text in Danish.','https://www.domstol.dk/selvbetjening/notarbooking/','Book on domstol.dk');
   if(S.rel==='cohab'&&S.ext==='yes')p('ext','Sign the extended cohabitant will together','You both sign. It only works if you meet the conditions and neither of you is married to someone else.');
   if(S.minors==='yes')p('boern','Add the children’s will (børnetestamente)','It can be a separate document or attached to the notarial will. Tell the guardians you chose them.');
@@ -189,7 +189,7 @@ function steps(){
   if(S.ashes==='sea')p('sea','Write down your wish to have your ashes scattered at sea','No permission is needed if you have written the wish down. Use the form on borger.dk.','https://www.borger.dk/sundhed-og-sygdom/doedsfald--hospice-og-behandlingstestamente/begravelse','borger.dk: funerals');
   if(S.ashes==='private')p('stift','Apply to the diocese (stift) to place the urn on private land','Needs the owner’s consent. No headstone is allowed there.');
   p('mins','Leave your funeral wishes (“Min sidste vilje”) at your parish office (sognekontor)','The office passes them on when you die, even if you’re not a church member. Give a copy to your family too. To find your parish office, choose “Find dit sogn” on sogn.dk, enter your address and search. It gives your parish and a link to its church page with contact details.','https://sogn.dk/','Find your parish on sogn.dk');
-  p('dig','Set legacy contacts and password-manager emergency access','Apple and Google both have legacy-contact settings. Then nobody needs your passwords.');
+  p('dig','Set legacy contacts and password-manager emergency access','Do this so nobody needs your passwords. Apple: on an iPhone or iPad open Settings, tap your name, then Sign-In & Security, then Legacy Contact, and add someone. Apple gives them an access key to print or share, and they will need your death certificate to use it. Google: open Inactive Account Manager, choose how many months of inactivity must pass, add the people to notify and choose which data they can download. Password manager: look for “emergency access” or “emergency contact” in its settings. Menu names change, so use the help pages if yours differ.','https://support.apple.com/en-us/102631','Apple: Legacy Contact',[['https://myaccount.google.com/inactive','Google: Inactive Account Manager']]);
   p('back','Copy the encrypted backup and give it to your estate handler','Give them the passphrase separately, for example on paper in your home safe.');
   p('talk','Talk it through with the people named','Tell your estate handler, guardian, attorney and family where everything is.');
   p('review','Put a review in your calendar every 3 years','Also review after marriage, separation, a new child, buying a home or moving abroad. In Denmark, marriage doesn’t cancel an existing will, so check it still says what you want.');
@@ -396,7 +396,7 @@ function pane(){
   ${ta('letter','Letter to your family','Anything you want them to know')}${nav}`;
   const st=steps(),o=OUTS[S.out]||OUTS.will;
   return `<h2>Next steps</h2><p class="lede">Your plan only counts once these are done. Tick them off as you go. The notary, the treatment wishes and the beneficiary forms are the ones that are legally effective.</p>
-  ${st.map((s,i)=>`<label class="ck"><span class="n">${i+1}</span><input type="checkbox" data-done="${s.id}"${S.done[s.id]?' checked':''}><span>${esc(s.t)}<small>${esc(s.sub)}${s.href?` <a href="${s.href}" target="_blank" rel="noopener">${esc(s.lt)}</a>`:''}</small></span></label>`).join('')}
+  ${st.map((s,i)=>`<label class="ck"><span class="n">${i+1}</span><input type="checkbox" data-done="${s.id}"${S.done[s.id]?' checked':''}><span>${esc(s.t)}<small>${esc(s.sub)}${(s.href?[[s.href,s.lt]]:[]).concat(s.more||[]).map(l=>` <a href="${l[0]}" target="_blank" rel="noopener">${esc(l[1])}</a>`).join('')}</small></span></label>`).join('')}
   <h3>Your documents</h3>
   <div class="out">${Object.entries(OUTS).map(([k,[l]])=>`<button data-out="${k}" aria-pressed="${S.out===k}">${l}</button>`).join('')}</div>
   ${S.out==='will'?`<div class="note">Check every name, percentage and blank. Write your CPR number by hand. Danish is the safest language at the notary. Use the English copy to check you understand every clause.${S.rel==='cohab'&&S.ext==='yes'?' An extended cohabitant will is usually made by both of you together. This draft covers only your side, so your partner’s wishes need adding. Have a lawyer or the notary check it.':''}</div>${seg('wlang',{da:'Dansk (to sign)',en:'English (to check)'})}<div style="height:10px"></div>`:''}
