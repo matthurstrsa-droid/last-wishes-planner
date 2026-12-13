@@ -422,10 +422,21 @@ function pane(){
 
 const tabsEl=document.getElementById('tabs'),paneEl=document.getElementById('pane');
 const drawTabs=()=>{tabsEl.innerHTML=TABS.map((t,i)=>`<button role="tab" data-tab="${i}" aria-selected="${i===tab}">${t}</button>`).join('')};
+function progress(){
+  const t=v=>!!String(v??'').trim(),k=kidsN()>0,co=S.rel==='cohab',pt=S.rel==='married'||co,mi=S.minors==='yes';
+  const Q=[[1,t(S.fullName)],[1,t(S.address)],[1,t(S.rel)],[pt,t(S.partnerName)],[co,t(S.cohab2)],[co,t(S.ext)],[1,t(S.kids)],[k,t(S.minors)],[1,t(S.home)],[1,t(S.cross)],
+   [1,S.people.some(p=>t(p.name))],[1,t(S.residue)],[1,t(S.saereje)],[k,t(S.age25)],
+   [1,t(S.executor)],[mi,t(S.guardian)],[mi,t(S.guardian2)],[1,t(S.pets)],
+   [1,t(S.h1)],[1,t(S.h2)],[1,t(S.h3)],[1,t(S.hForce)],[1,t(S.over60)],[S.over60==='yes',t(S.dnr)],[1,t(S.donor)],[S.donor==='some',t(S.donorNote)],[1,t(S.bodyDon)],[1,t(S.poaMoney)],[1,t(S.poaCare)],[1,t(S.carePlace)],[1,t(S.careNotes)],
+   [1,t(S.disp)],[1,t(S.cer)],[1,t(S.venue)],[S.disp==='cremation',t(S.ashes)],[1,t(S.coffin)],[1,t(S.dress)],[1,t(S.colours)],[1,t(S.flowers)],[1,S.music.some(m=>t(m.what))],[1,t(S.readings)],[1,t(S.speakers)],[1,t(S.invite)],[1,t(S.reception)],[1,t(S.notice)],[1,t(S.budget)],[1,t(S.avoid)],
+   [1,S.accounts.some(a=>t(a.org))],[1,S.contacts.some(c=>t(c.role)||t(c.name))],[1,t(S.willLoc)],[1,t(S.legacy)],[1,t(S.social)],[1,t(S.letter)]];
+  steps().forEach(x=>Q.push([1,!!S.done[x.id]]));
+  const A=Q.filter(x=>x[0]);return{done:A.filter(x=>x[1]).length,total:A.length};
+}
 function drawLedger(){
-  const L=checks(),ok=L.filter(l=>l.lvl==='ok').length,pct=L.length?Math.round(ok/L.length*100):0,bad=L.filter(l=>l.lvl==='bad').length;
+  const L=checks(),ok=L.filter(l=>l.lvl==='ok').length,pr=progress(),pct=Math.round(pr.done/pr.total*100),bad=L.filter(l=>l.lvl==='bad').length;
   document.getElementById('pct').textContent=pct+'%';document.getElementById('barI').style.width=pct+'%';
-  document.getElementById('pctl').textContent=bad?`${bad} thing${bad>1?'s':''} to fix`:'of checks passed';
+  document.getElementById('pctl').textContent=`${pr.done} of ${pr.total} questions answered`+(bad?` · ${bad} thing${bad>1?'s':''} to fix`:'');
   const ord={bad:0,warn:1,ok:2};
   document.getElementById('ledger').innerHTML=L.sort((a,b)=>ord[a.lvl]-ord[b.lvl]).map(l=>`<li class="${l.lvl}"><span>${l.lvl==='ok'?'✓':l.lvl==='bad'?'!':'–'}</span><button data-tab="${l.go}">${esc(l.t)}</button></li>`).join('');
   const t=document.getElementById('tot');if(t)t.textContent=`Total: ${+sumOf(()=>true).toFixed(1)}% of 100%`;
