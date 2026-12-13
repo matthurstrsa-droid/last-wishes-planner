@@ -96,7 +96,9 @@ h3{font-size:21px;margin:24px 0 8px}
 <style>
 .ledger{position:sticky;top:12px}
 .ledger h2{font-size:22px}
-.meter{display:flex;align-items:baseline;gap:10px;margin:10px 0 4px}
+.meter{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:10px 0 8px}
+.meter b{flex:none}
+.meter span{flex:1 1 150px;font-size:15px;line-height:1.35}
 .meter b{font-size:clamp(40px,6vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
 .bar{height:10px;background:var(--bg);border-radius:99px;overflow:hidden;margin-bottom:14px}
 .bar i{display:block;height:100%;background:var(--ok);transition:width .4s}
